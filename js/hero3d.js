@@ -4,6 +4,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+
+const FLOOR_Y = -1.08;   // высота «пола» под картой
 
 const stage = document.getElementById('hero-stage');
 const canvas = document.getElementById('hero-canvas');
@@ -25,13 +28,13 @@ async function init() {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
   const camera = new THREE.PerspectiveCamera(28, 1.6, 0.1, 100);
-  camera.position.set(0, 0.6, 7.4);
-  camera.lookAt(0, 0, 0);
+  camera.position.set(0, 0.75, 7.6);
+  camera.lookAt(0, -0.25, 0);
 
   const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 6); scene.add(key);
   const fill = new THREE.DirectionalLight(0xbcd4ff, 1.1); fill.position.set(-5, -2, 4); scene.add(fill);
-  const rimA = new THREE.PointLight(0x76b900, 18, 12); rimA.position.set(-3, 1, 2); scene.add(rimA);
-  const rimB = new THREE.PointLight(0x7a5cff, 18, 12); rimB.position.set(3, -1, 2); scene.add(rimB);
+  const rimA = new THREE.PointLight(0xdfe8ff, 18, 12); rimA.position.set(-3, 1, 2); scene.add(rimA);
+  const rimB = new THREE.PointLight(0xffffff, 18, 12); rimB.position.set(3, -1, 2); scene.add(rimB);
 
   // ---------- модель ----------
   const pivot = new THREE.Group(); scene.add(pivot);
@@ -45,25 +48,61 @@ async function init() {
     const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.4, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
-  const glows = [0x76b900, 0x7a5cff].map((c, i) => {
+  const glows = [0xcfdcff, 0xcfdcff].map((c, i) => {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
     m.scale.set(4.5, 3.2, 1); m.position.set(i ? 1 : -1, 0, -2.2); scene.add(m); return m;
   });
 
+  // ---------- полированный пол: отражение, которое растворяется к краям ----------
+  const floor = new Reflector(new THREE.PlaneGeometry(12, 7), {
+    textureWidth: Math.round(stage.clientWidth * Math.min(devicePixelRatio, 1.5) * 0.6),
+    textureHeight: Math.round(stage.clientHeight * Math.min(devicePixelRatio, 1.5) * 0.6),
+    shader: {
+      name: 'PolishedFloor',
+      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, strength: { value: 0.4 } },
+      vertexShader: `
+        uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vLocal;
+        void main() { vUv = textureMatrix * vec4(position, 1.0); vLocal = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        uniform sampler2D tDiffuse; uniform float strength; varying vec4 vUv; varying vec2 vLocal;
+        void main() {
+          // лёгкое размытие: несколько выборок вокруг — пол не идеальное зеркало
+          vec4 c = vec4(0.0); float b = 0.004 * vUv.w;
+          c += texture2DProj(tDiffuse, vUv);
+          c += texture2DProj(tDiffuse, vUv + vec4(b, 0.0, 0.0, 0.0));
+          c += texture2DProj(tDiffuse, vUv - vec4(b, 0.0, 0.0, 0.0));
+          c += texture2DProj(tDiffuse, vUv + vec4(0.0, b, 0.0, 0.0));
+          c += texture2DProj(tDiffuse, vUv - vec4(0.0, b, 0.0, 0.0));
+          c /= 5.0;
+          vec2 d = (vLocal - vec2(0.5, 0.5)) * vec2(1.6, 2.2);
+          float fade = smoothstep(1.0, 0.0, length(d));
+          gl_FragColor = vec4(c.rgb, c.a * strength * fade);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    },
+  });
+  floor.material.transparent = true;
+  floor.material.depthWrite = false;
+  floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR_Y;
+  scene.add(floor);
+
   // ---------- частицы ----------
-  const P = buildParticles(mobile ? 380 : 800);
+  const P = buildParticles(mobile ? 380 : 900);
   scene.add(P.points);
 
   // ---------- тема ----------
   const applyTheme = () => {
     const dark = document.documentElement.dataset.theme === 'dark';
     P.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-    P.material.opacity = dark ? 0.95 : 0.9;
-    P.material.size = dark ? 0.15 : 0.12;
+    P.material.color.set(dark ? 0xe6eeff : 0x3a3f4a);
+    P.material.opacity = dark ? 1 : 0.6;
     P.material.needsUpdate = true;
+    floor.material.uniforms.strength.value = dark ? 0.42 : 0.3;
     rimA.intensity = rimB.intensity = (dark ? 22 : 10) * (glb ? 0.7 : 1);
     renderer.toneMappingExposure = dark ? 1.0 : 1.12;
-    for (const g of glows) { g.material.opacity = dark ? 0.55 : 0.28; g.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending; }
+    for (const g of glows) { g.material.opacity = dark ? 0.22 : 0.0; g.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending; }
   };
   applyTheme();
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -84,7 +123,7 @@ async function init() {
   let hover = false, mx = 0, my = 0;          // мышь в -1..1 относительно сцены
   let dragging = false, lastX = 0, spin = 0, spinV = 0;
   const ndc = new THREE.Vector2(), ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-  const mouseWorld = new THREE.Vector3(99, 99, 0);
+  const mouseWorld = new THREE.Vector3(99, 99, 0), mousePrev = new THREE.Vector3(99, 99, 0), mouseVel = new THREE.Vector3();
 
   hero.addEventListener('pointermove', e => {
     const r = stage.getBoundingClientRect();
@@ -130,7 +169,12 @@ async function init() {
       glows[0].position.x = -1 + Math.sin(t * 0.4) * 0.6; glows[1].position.x = 1 - Math.sin(t * 0.4) * 0.6;
       rimB.position.x = -rimA.position.x; rimB.position.y = -rimA.position.y;
 
-      P.update(dt, t, mouseWorld, hover);
+      // скорость курсора в мире сцены (сглаженная) — это «ветер» для частиц
+      if (hover && mousePrev.x < 50) {
+        mouseVel.lerp(new THREE.Vector3().subVectors(mouseWorld, mousePrev).divideScalar(Math.max(dt, 1e-3)), 0.35);
+      } else mouseVel.multiplyScalar(0.8);
+      mousePrev.copy(mouseWorld);
+      P.update(dt, t, mouseWorld, mouseVel, hover);
       renderer.render(scene, camera);
       requestAnimationFrame(frame);
     };
@@ -288,50 +332,58 @@ function label(text, w, h, x, y, z, onTop = false) {
   return m;
 }
 
-// ---------- частицы: кружат вокруг карты, светятся, разлетаются от курсора ----------
+// ---------- частицы-пылинки с физикой ----------
+// У каждой есть скорость. Силы: слабая пружина к «своему» месту, плавный вихревой поток,
+// гравитация, ветер от движения мыши и отталкивание от курсора. Пол — отскок с потерей энергии.
 function buildParticles(n) {
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-  const ang = new Float32Array(n), rad = new Float32Array(n), ys = new Float32Array(n), spd = new Float32Array(n), ph = new Float32Array(n);
-  const off = new Float32Array(n * 3);
-  const palette = [0x76b900, 0x00d4ff, 0x7a5cff, 0xff3d81, 0xffb800, 0x9dff3a].map(c => new THREE.Color(c));
+  const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), home = new Float32Array(n * 3), ph = new Float32Array(n);
   for (let i = 0; i < n; i++) {
-    ang[i] = Math.random() * Math.PI * 2;
-    rad[i] = 2.5 + Math.pow(Math.random(), 0.8) * 2.4;
-    ys[i] = (Math.random() - 0.5) * 3.4;
-    spd[i] = (0.12 + Math.random() * 0.35) * (Math.random() < 0.5 ? 1 : 1);
-    ph[i] = Math.random() * 10;
-    const c = palette[(Math.random() * palette.length) | 0];
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    let x, y, z;
+    do { x = (Math.random() - 0.5) * 9; y = FLOOR_Y + 0.1 + Math.random() * 3.4; z = -2.6 + Math.random() * 3.6; }
+    while (Math.abs(x) < 1.9 && Math.abs(y) < 0.9 && z > -0.5 && z < 0.5);   // не внутри карты
+    home[i * 3] = pos[i * 3] = x; home[i * 3 + 1] = pos[i * 3 + 1] = y; home[i * 3 + 2] = pos[i * 3 + 2] = z;
+    ph[i] = Math.random() * 100;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  // мягкая круглая точка
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   const material = new THREE.PointsMaterial({
-    size: 0.15, map: new THREE.CanvasTexture(c), vertexColors: true, transparent: true,
+    size: 0.11, map: new THREE.CanvasTexture(c), color: 0xe6eeff, transparent: true,
     depthWrite: false, sizeAttenuation: true, blending: THREE.AdditiveBlending,
   });
   const points = new THREE.Points(geo, material);
-  const tmp = new THREE.Vector3();
 
-  function update(dt, t, mouse, hover) {
-    const boost = hover ? 2.2 : 1;
+  const K = 0.35, DAMP = 1.1, GRAV = 0.35, BOUNCE = 0.45, R = 1.25;
+  function update(dt, t, mouse, mvel, hover) {
+    const wind = Math.min(mvel.length(), 14);
     for (let i = 0; i < n; i++) {
-      ang[i] += spd[i] * dt * boost * (rad[i] < 3 ? 1.3 : 1);
-      ys[i] += dt * 0.12 * (0.5 + spd[i]);
-      if (ys[i] > 1.9) ys[i] = -1.9;                    // поднимаются вверх и появляются снизу
-      const r = rad[i] + Math.sin(t * 0.7 + ph[i]) * 0.15;
-      let x = Math.cos(ang[i]) * r, z = Math.sin(ang[i]) * r * 0.35 - 0.6, y = ys[i] + Math.sin(t + ph[i]) * 0.06;
-      // отталкивание от курсора
-      tmp.set(x + off[i * 3] - mouse.x, y + off[i * 3 + 1] - mouse.y, 0);
-      const d2 = tmp.x * tmp.x + tmp.y * tmp.y;
-      if (d2 < 1.2) { const f = (1.2 - d2) * 0.9 * dt * 6; off[i * 3] += tmp.x * f; off[i * 3 + 1] += tmp.y * f; }
-      off[i * 3] *= 1 - dt * 1.6; off[i * 3 + 1] *= 1 - dt * 1.6;
-      pos[i * 3] = x + off[i * 3]; pos[i * 3 + 1] = y + off[i * 3 + 1]; pos[i * 3 + 2] = z;
+      const ix = i * 3, iy = ix + 1, iz = ix + 2;
+      let x = pos[ix], y = pos[iy], z = pos[iz];
+      // поток: гладкое псевдо-вихревое поле
+      const f = ph[i];
+      let ax = Math.sin(y * 1.7 + t * 0.35 + f) * 0.22;
+      let ay = Math.cos(x * 1.3 + t * 0.3 + f) * 0.18 + 0.32;   // лёгкая «плавучесть», почти гасит гравитацию
+      let az = Math.sin(x * 1.1 + y + t * 0.25) * 0.12;
+      ax += (home[ix] - x) * K; ay += (home[iy] - y) * K * 0.6 - GRAV; az += (home[iz] - z) * K;
+      // мышь: ветер по направлению движения + мягкое отталкивание
+      if (hover) {
+        const dx = x - mouse.x, dy = y - mouse.y, d2 = dx * dx + dy * dy;
+        if (d2 < R * R) {
+          const fall = 1 - Math.sqrt(d2) / R;
+          ax += mvel.x * fall * 2.2 + dx * fall * 3.5;
+          ay += mvel.y * fall * 2.2 + dy * fall * 3.5;
+          az += (Math.sin(f) * wind) * fall * 0.6;
+        }
+      }
+      let vx = vel[ix] + ax * dt, vy = vel[iy] + ay * dt, vz = vel[iz] + az * dt;
+      const damp = Math.exp(-DAMP * dt); vx *= damp; vy *= damp; vz *= damp;
+      x += vx * dt; y += vy * dt; z += vz * dt;
+      // пол
+      if (y < FLOOR_Y + 0.02) { y = FLOOR_Y + 0.02; if (vy < 0) vy = -vy * BOUNCE; vx *= 0.9; vz *= 0.9; }
+      pos[ix] = x; pos[iy] = y; pos[iz] = z; vel[ix] = vx; vel[iy] = vy; vel[iz] = vz;
     }
     geo.attributes.position.needsUpdate = true;
   }
