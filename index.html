@@ -50,7 +50,16 @@
         <button class="btn" data-add="tuf5090">Купить</button>
         <button class="btn btn-ghost" data-open="tuf5090">Подробнее</button>
       </div>
-      <img class="hero-img" src="img/p/tuf5090.jpg" alt="Видеокарта ASUS TUF Gaming GeForce RTX 5090" width="1200" height="900" fetchpriority="high">
+      <div class="hero-stage" id="hero-stage">
+        <div class="hero-aura" aria-hidden="true"><span></span><span></span></div>
+        <div class="hero-float">
+          <div class="hero-3d" id="hero-3d">
+            <img class="hero-img" src="img/p/tuf5090-cut.webp" alt="Видеокарта ASUS TUF Gaming GeForce RTX 5090" width="1008" height="570" fetchpriority="high">
+            <div class="hero-shine" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="hero-ground" aria-hidden="true"></div>
+      </div>
     </section>
 
     <section class="catalog wrap" id="catalog" aria-labelledby="catalog-title">
@@ -111,5 +120,6 @@
   <script src="js/app.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/tilt.js"></script>
+  <script src="js/hero3d.js"></script>
 </body>
 </html>
