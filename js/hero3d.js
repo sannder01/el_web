@@ -36,11 +36,21 @@ async function init() {
   const pivot = new THREE.Group(); scene.add(pivot);
   let fans = [], rgb = null;
   const glb = await tryGLB();
-  if (glb) pivot.add(glb);
-  else { const m = buildGPU(); pivot.add(m.group); fans = m.fans; rgb = m.rgb; }
+  if (glb) { pivot.add(glb.group); fans = glb.fans; }
+  else { const m = buildGPU(); pivot.add(m.group); fans = m.fans.map(obj => ({ obj, axis: new THREE.Vector3(0, 0, 1) })); rgb = m.rgb; }
+
+  // ---------- свечение за картой ----------
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.4, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
+  const glows = [0x76b900, 0x7a5cff].map((c, i) => {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+    m.scale.set(4.5, 3.2, 1); m.position.set(i ? 1 : -1, 0, -2.2); scene.add(m); return m;
+  });
 
   // ---------- частицы ----------
-  const P = buildParticles(mobile ? 450 : 1100);
+  const P = buildParticles(mobile ? 380 : 800);
   scene.add(P.points);
 
   // ---------- тема ----------
@@ -50,8 +60,9 @@ async function init() {
     P.material.opacity = dark ? 0.95 : 0.9;
     P.material.size = dark ? 0.15 : 0.12;
     P.material.needsUpdate = true;
-    rimA.intensity = rimB.intensity = dark ? 22 : 10;
+    rimA.intensity = rimB.intensity = (dark ? 22 : 10) * (glb ? 0.35 : 1);
     renderer.toneMappingExposure = dark ? 1.0 : 1.12;
+    for (const g of glows) { g.material.opacity = dark ? 0.55 : 0.28; g.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending; }
   };
   applyTheme();
   new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -91,7 +102,8 @@ async function init() {
   let visible = true;
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) loop(); }).observe(stage);
   const clock = new THREE.Clock();
-  let rx = 0.12, ry = -0.45, t = 0, running = false;
+  const baseY = -0.45;
+  let rx = 0.12, ry = baseY, t = 0, running = false;
 
   stage.classList.add('ready');
 
@@ -104,16 +116,17 @@ async function init() {
       if (!dragging) { spin += spinV; spinV *= Math.pow(0.04, dt); }
       const idleY = hover ? 0 : Math.sin(t * 0.5) * 0.35;
       const idleX = hover ? 0 : Math.sin(t * 0.8) * 0.06;
-      const tY = -0.45 + (hover ? mx * 0.7 : idleY) + spin;
+      const tY = baseY + (hover ? mx * 0.7 : idleY) + spin;
       const tX = 0.12 + (hover ? my * 0.35 : idleX);
       const k = 1 - Math.pow(0.0015, dt);   // плавное догоняние
       ry += (tY - ry) * k; rx += (tX - rx) * k;
       pivot.rotation.set(rx, ry, 0);
       pivot.position.y = Math.sin(t * 1.1) * 0.08;       // парение
 
-      for (const f of fans) f.rotation.z -= dt * (hover ? 14 : 7);
+      for (const f of fans) f.obj.rotateOnAxis(f.axis, -dt * (hover ? 14 : 7));
       if (rgb) rgb.material.emissive.setHSL((t * 0.08) % 1, 1, 0.5);
       rimA.position.x = Math.sin(t * 0.6) * 3.2; rimA.position.y = Math.cos(t * 0.6) * 1.6;
+      glows[0].position.x = -1 + Math.sin(t * 0.4) * 0.6; glows[1].position.x = 1 - Math.sin(t * 0.4) * 0.6;
       rimB.position.x = -rimA.position.x; rimB.position.y = -rimA.position.y;
 
       P.update(dt, t, mouseWorld, hover);
@@ -126,22 +139,42 @@ async function init() {
   loop();
 }
 
-// Своя модель, если есть (img/models/rtx5090.glb): центрируем и подгоняем по размеру.
+// Модель из img/models/rtx5090.glb (сжата Draco). Центрируем, масштабируем, находим вентиляторы.
 async function tryGLB() {
   const url = 'img/models/rtx5090.glb';
   try {
     const head = await fetch(url, { method: 'HEAD' });
     if (!head.ok) return null;
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const { DRACOLoader } = await import('three/addons/loaders/DRACOLoader.js');
+    const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    const gltf = await new GLTFLoader().setDRACOLoader(draco).loadAsync(url);
     const obj = gltf.scene;
+    obj.updateMatrixWorld(true);
+    // вентиляторы: переносим лопасти в группу с осью ровно по центру крыльчатки
+    const fans = [];
+    for (const name of ['Fan_Front', 'Fan_back']) {
+      const node = obj.getObjectByName(name);
+      if (!node) continue;
+      const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
+      const box = new THREE.Box3();
+      node.traverse(c => { if (c.isMesh) { c.geometry.computeBoundingBox(); box.union(c.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld))); } });
+      const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+      const axis = size.x < size.y && size.x < size.z ? new THREE.Vector3(1, 0, 0) : size.y < size.z ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+      const spinner = new THREE.Group(); spinner.position.copy(center);
+      for (const c of [...node.children]) { spinner.add(c); c.position.sub(center); }
+      node.add(spinner);
+      fans.push({ obj: spinner, axis });
+    }
+    obj.traverse(c => { if (c.isMesh) { c.material.envMapIntensity = 1.2; } });
     const box = new THREE.Box3().setFromObject(obj);
     const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
     obj.position.sub(center);
-    const g = new THREE.Group(); g.add(obj);
-    g.scale.setScalar(3.6 / Math.max(size.x, size.y, size.z));
-    return g;
-  } catch { return null; }
+    const group = new THREE.Group(); group.add(obj);
+    group.rotation.x = Math.PI; // в файле карта задом и вверх ногами: разворачиваем лицом, PCIe вниз
+    group.scale.setScalar(3.6 / Math.max(size.x, size.y, size.z));
+    return { group, fans };
+  } catch (e) { console.warn('[hero3d] glb', e); return null; }
 }
 
 // ---------- процедурная видеокарта в стиле TUF RTX 5090 ----------
@@ -262,7 +295,7 @@ function buildParticles(n) {
   const palette = [0x76b900, 0x00d4ff, 0x7a5cff, 0xff3d81, 0xffb800, 0x9dff3a].map(c => new THREE.Color(c));
   for (let i = 0; i < n; i++) {
     ang[i] = Math.random() * Math.PI * 2;
-    rad[i] = 2.1 + Math.pow(Math.random(), 0.7) * 2.6;
+    rad[i] = 2.5 + Math.pow(Math.random(), 0.8) * 2.4;
     ys[i] = (Math.random() - 0.5) * 3.4;
     spd[i] = (0.12 + Math.random() * 0.35) * (Math.random() < 0.5 ? 1 : 1);
     ph[i] = Math.random() * 10;
@@ -291,7 +324,7 @@ function buildParticles(n) {
       ys[i] += dt * 0.12 * (0.5 + spd[i]);
       if (ys[i] > 1.9) ys[i] = -1.9;                    // поднимаются вверх и появляются снизу
       const r = rad[i] + Math.sin(t * 0.7 + ph[i]) * 0.15;
-      let x = Math.cos(ang[i]) * r, z = Math.sin(ang[i]) * r * 0.55, y = ys[i] + Math.sin(t + ph[i]) * 0.06;
+      let x = Math.cos(ang[i]) * r, z = Math.sin(ang[i]) * r * 0.35 - 0.6, y = ys[i] + Math.sin(t + ph[i]) * 0.06;
       // отталкивание от курсора
       tmp.set(x + off[i * 3] - mouse.x, y + off[i * 3 + 1] - mouse.y, 0);
       const d2 = tmp.x * tmp.x + tmp.y * tmp.y;
