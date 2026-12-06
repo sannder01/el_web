@@ -415,7 +415,13 @@ body, .nav, .card, .build, .builds-sec, .foot, .sheet, .cat { transition-propert
 /* Фото товаров на белом фоне: в тёмной теме ставим их на светлую «подложку» */
 [data-theme='dark'] .card-img, [data-theme='dark'] .pd-img { background: #e8e8ed; border-radius: 16px; }
 [data-theme='dark'] .card-img { margin: 0 -4px 14px; }
-[data-theme='dark'] .cat img { background: #e8e8ed; border-radius: 10px; }
+/* Фильтр категорий: в тёмной теме «умножение» на чёрном фоне делает фото чёрными — выключаем */
+[data-theme='dark'] .cat { background: #1c1c1e; }
+[data-theme='dark'] .cat:hover { background: #2c2c2e; }
+[data-theme='dark'] .cat img { mix-blend-mode: normal; background: #fff; border-radius: 10px; filter: brightness(.92); }
+[data-theme='dark'] .cat span { color: var(--ink-2); }
+[data-theme='dark'] .cat[aria-pressed='true'] { background: #2c2c2e; box-shadow: inset 0 0 0 1.5px var(--blue); }
+[data-theme='dark'] .cat[aria-pressed='true'] span { color: var(--blue); }
 [data-theme='dark'] .hero-img { border-radius: 28px; filter: brightness(.94); }
 [data-theme='dark'] .field input, [data-theme='dark'] .field select { background: #2c2c2e; }
 /* При наклоне детали «выезжают» вперёд — клики пропускаем сквозь них к .card-hit, кроме кнопки */
