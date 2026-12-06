@@ -427,55 +427,26 @@ body, .nav, .card, .build, .builds-sec, .foot, .sheet, .cat { transition-propert
 .card .btn { pointer-events: auto; transform: translateZ(1px); }
 .card-img { background: var(--tile); border-radius: 14px; }
 
-/* ---------- Герой: RTX 5090 в 3D с аурой (js/hero3d.js) ---------- */
+/* ---------- Герой: 3D-модель RTX 5090 + частицы (js/hero3d.js, three.js) ---------- */
 .hero-stage {
-  position: relative; width: min(900px, 100%); margin: clamp(24px, 4vw, 48px) auto 0;
-  padding: clamp(30px, 6vw, 70px) 0 clamp(50px, 7vw, 90px);
-  perspective: 1100px; touch-action: pan-y;
+  position: relative; width: min(1100px, 100%); margin: clamp(8px, 2vw, 24px) auto 0;
+  aspect-ratio: 16 / 10; max-height: 72vh; touch-action: pan-y; cursor: grab;
 }
-.hero-float { animation: hero-float 6s ease-in-out infinite; transform-style: preserve-3d; }
-@keyframes hero-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
-.hero-3d { position: relative; transform-style: preserve-3d; will-change: transform; }
-.hero-img {
-  position: relative; width: 100%; margin: 0 auto;
-  filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .28)) drop-shadow(0 0 1px rgba(0, 0, 0, .2));
-  transform: translateZ(40px);
+.hero-stage:active { cursor: grabbing; }
+.hero-stage canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  /* мягко растворяем края — никакой резкой границы снизу */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 78%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12%, #000 78%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+  mask-composite: intersect;
+  opacity: 0; transition: opacity .8s;
 }
-/* Блик только по форме видеокарты: маска = сама картинка */
-.hero-shine {
-  position: absolute; inset: 0; pointer-events: none; transform: translateZ(41px);
-  -webkit-mask: url(../img/p/tuf5090-cut.webp) center / 100% 100% no-repeat;
-  mask: url(../img/p/tuf5090-cut.webp) center / 100% 100% no-repeat;
-  background: linear-gradient(calc(105deg + var(--ry, 0) * 3deg), transparent 30%, rgba(255, 255, 255, .38) 48%, transparent 62%);
-  background-size: 250% 100%; background-position: calc(50% - var(--ry, 0) * 4%) 0;
-  mix-blend-mode: overlay; opacity: .9;
+.hero-stage.ready canvas { opacity: 1; }
+.hero-stage .hero-img {
+  position: absolute; left: 50%; top: 50%; width: 80%; translate: -50% -50%;
+  transition: opacity .5s;
 }
-/* Аура: вращающееся цветное свечение + пятно, которое идёт за мышкой */
-.hero-aura { position: absolute; inset: -6% -12%; pointer-events: none; z-index: 0; }
-.hero-aura span { position: absolute; border-radius: 50%; filter: blur(60px); }
-.hero-aura span:first-child {
-  inset: 12% 14%;
-  background: conic-gradient(from 0deg, #76b900, #00d4ff, #7a5cff, #ff3d81, #ffb800, #76b900);
-  opacity: .55; animation: aura-spin 10s linear infinite, aura-pulse 4s ease-in-out infinite;
-}
-.hero-aura span:last-child {
-  width: 46%; aspect-ratio: 1; left: calc(var(--ax, 50%) - 23%); top: calc(var(--ay, 50%) - 23%);
-  background: radial-gradient(circle, rgba(118, 185, 0, .9), rgba(0, 212, 255, .4) 50%, transparent 70%);
-  opacity: var(--aura-hot, .35); transition: opacity .4s;
-}
-@keyframes aura-spin { to { rotate: 360deg; } }
-@keyframes aura-pulse { 0%, 100% { scale: 1; opacity: .5; } 50% { scale: 1.08; opacity: .72; } }
-.hero-float, .hero-ground { position: relative; z-index: 1; }
-.hero-ground {
-  position: absolute; left: 18%; right: 18%; bottom: clamp(20px, 3vw, 40px); height: 34px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(0, 0, 0, .35), transparent);
-  filter: blur(6px); animation: hero-ground 6s ease-in-out infinite;
-}
-@keyframes hero-ground { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.86); opacity: .7; } }
-[data-theme='dark'] .hero-aura span:first-child { opacity: .75; }
-[data-theme='dark'] .hero-aura span:first-child { animation: aura-spin 10s linear infinite, aura-pulse-d 4s ease-in-out infinite; }
-@keyframes aura-pulse-d { 0%, 100% { scale: 1; opacity: .65; } 50% { scale: 1.1; opacity: .95; } }
-[data-theme='dark'] .hero-img { filter: drop-shadow(0 30px 50px rgba(0, 0, 0, .7)) drop-shadow(0 0 24px rgba(118, 185, 0, .25)); }
-[data-theme='dark'] .hero-ground { background: radial-gradient(closest-side, rgba(118, 185, 0, .35), transparent); }
-@media (max-width: 759px) { .hero-aura span { filter: blur(40px); } }
+.hero-stage.ready .hero-img { opacity: 0; pointer-events: none; }
+.hero { padding-bottom: clamp(8px, 2vw, 24px); }
 .hero > :not(.hero-stage) { position: relative; z-index: 2; }

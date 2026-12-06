@@ -51,14 +51,8 @@
         <button class="btn btn-ghost" data-open="tuf5090">Подробнее</button>
       </div>
       <div class="hero-stage" id="hero-stage">
-        <div class="hero-aura" aria-hidden="true"><span></span><span></span></div>
-        <div class="hero-float">
-          <div class="hero-3d" id="hero-3d">
-            <img class="hero-img" src="img/p/tuf5090-cut.webp" alt="Видеокарта ASUS TUF Gaming GeForce RTX 5090" width="1008" height="570" fetchpriority="high">
-            <div class="hero-shine" aria-hidden="true"></div>
-          </div>
-        </div>
-        <div class="hero-ground" aria-hidden="true"></div>
+        <img class="hero-img" src="img/p/tuf5090-cut.webp" alt="Видеокарта ASUS TUF Gaming GeForce RTX 5090" width="1008" height="570" fetchpriority="high">
+        <canvas id="hero-canvas" aria-hidden="true"></canvas>
       </div>
     </section>
 
@@ -120,6 +114,7 @@
   <script src="js/app.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/tilt.js"></script>
-  <script src="js/hero3d.js"></script>
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+  <script type="module" src="js/hero3d.js"></script>
 </body>
 </html>
