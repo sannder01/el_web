@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Volt — комплектующие для ПК</title>
+  <meta name="description" content="Видеокарты, процессоры, платы и всё для сборки компьютера. Цены в тенге, доставка по Казахстану за 1–4 дня. Демо-магазин.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231d1d1f%22/%3E%3Cpath d=%22M9 9l7 15 7-15%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223.2%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/Inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <a class="skip" href="#catalog">К каталогу</a>
+  <p class="demo-bar">Демо-магазин: оплата не проводится, данные карты никуда не отправляются</p>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="logo" href="#top" aria-label="Volt, на главную">Volt</a>
+      <nav class="nav-links" aria-label="Разделы">
+        <a href="#catalog">Каталог</a>
+        <a href="#builds">Готовые сборки</a>
+        <a href="#delivery">Доставка</a>
+      </nav>
+      <div class="nav-actions">
+        <button class="icon-btn" id="profile-btn" aria-label="Профиль">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6"/><path d="M4.8 19.6c1.2-3.4 4-5.2 7.2-5.2s6 1.8 7.2 5.2"/></svg>
+          <span class="avatar" id="avatar" hidden></span>
+        </button>
+        <button class="icon-btn" id="bag-btn" aria-label="Корзина">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l-1 11.2a1.5 1.5 0 0 1-1.5 1.3H8a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M8.8 8.5V7a3.2 3.2 0 0 1 6.4 0v1.5"/></svg>
+          <span class="badge" id="badge" hidden>0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" data-enter>
+      <p class="hero-new">Новинка</p>
+      <h1>GeForce RTX 5090</h1>
+      <p class="hero-sub">Самая мощная игровая видеокарта. 4K на ультра с трассировкой лучей.</p>
+      <p class="hero-price">1 649 990 ₸ или 137 499 ₸/мес. на 12 месяцев</p>
+      <div class="hero-cta">
+        <button class="btn" data-add="tuf5090">Купить</button>
+        <button class="btn btn-ghost" data-open="tuf5090">Подробнее</button>
+      </div>
+      <img class="hero-img" src="img/p/tuf5090.jpg" alt="Видеокарта ASUS TUF Gaming GeForce RTX 5090" width="1200" height="900" fetchpriority="high">
+    </section>
+
+    <section class="catalog wrap" id="catalog" aria-labelledby="catalog-title">
+      <div class="sec-head">
+        <h2 id="catalog-title">Комплектующие для ПК</h2>
+        <p class="sec-sub">Цены в тенге. Совместимость деталей проверим прямо в корзине.</p>
+      </div>
+      <div class="cats" id="cats" role="toolbar" aria-label="Категории"></div>
+      <div class="grid-head">
+        <p class="grid-count" id="grid-count" aria-live="polite"></p>
+        <button class="link" id="show-all" hidden>Показать все</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <section class="builds-sec" id="builds" aria-labelledby="builds-title">
+      <div class="wrap">
+        <div class="sec-head">
+          <h2 id="builds-title">Готовые сборки</h2>
+          <p class="sec-sub">Детали уже подобраны друг к другу. Добавьте сборку целиком и поменяйте что захотите.</p>
+        </div>
+        <div class="builds" id="builds-list"></div>
+      </div>
+    </section>
+
+    <section class="delivery wrap" id="delivery" aria-labelledby="delivery-title">
+      <h2 id="delivery-title">Доставка по Казахстану</h2>
+      <p class="sec-sub">Бесплатно от 100 000 ₸, иначе 2 990 ₸. Привезём до двери и поможем занести.</p>
+      <ul class="cities" id="cities"></ul>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <p>Volt — демо-магазин. Цены условные, оплата не проводится, данные карт не покидают ваш браузер.</p>
+      <p>Фото товаров — с сайтов производителей, принадлежат их владельцам.</p>
+    </div>
+  </footer>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+    <div class="sheet-head" id="sheet-head">
+      <span class="grabber" aria-hidden="true"></span>
+      <button class="sheet-back" id="sheet-back" aria-label="Назад" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>
+      </button>
+      <h2 id="sheet-title"></h2>
+      <button class="sheet-close" id="sheet-close" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </div>
+    <div class="sheet-body" id="sheet-body"></div>
+  </section>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
