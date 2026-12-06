@@ -28,7 +28,8 @@ async function init() {
   camera.position.set(0, 0.6, 7.4);
   camera.lookAt(0, 0, 0);
 
-  const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3, 5, 6); scene.add(key);
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(3, 5, 6); scene.add(key);
+  const fill = new THREE.DirectionalLight(0xbcd4ff, 1.1); fill.position.set(-5, -2, 4); scene.add(fill);
   const rimA = new THREE.PointLight(0x76b900, 18, 12); rimA.position.set(-3, 1, 2); scene.add(rimA);
   const rimB = new THREE.PointLight(0x7a5cff, 18, 12); rimB.position.set(3, -1, 2); scene.add(rimB);
 
@@ -60,7 +61,7 @@ async function init() {
     P.material.opacity = dark ? 0.95 : 0.9;
     P.material.size = dark ? 0.15 : 0.12;
     P.material.needsUpdate = true;
-    rimA.intensity = rimB.intensity = (dark ? 22 : 10) * (glb ? 0.35 : 1);
+    rimA.intensity = rimB.intensity = (dark ? 22 : 10) * (glb ? 0.7 : 1);
     renderer.toneMappingExposure = dark ? 1.0 : 1.12;
     for (const g of glows) { g.material.opacity = dark ? 0.55 : 0.28; g.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending; }
   };
@@ -166,12 +167,12 @@ async function tryGLB() {
       node.add(spinner);
       fans.push({ obj: spinner, axis });
     }
-    obj.traverse(c => { if (c.isMesh) { c.material.envMapIntensity = 1.2; } });
+    obj.traverse(c => { if (c.isMesh) { c.material.envMapIntensity = 2.2; } });
     const box = new THREE.Box3().setFromObject(obj);
     const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
     obj.position.sub(center);
     const group = new THREE.Group(); group.add(obj);
-    group.rotation.x = Math.PI; // в файле карта задом и вверх ногами: разворачиваем лицом, PCIe вниз
+    group.rotation.y = Math.PI; // в файле карта стоит задом: разворачиваем лицом, надпись RTX 5090 читается
     group.scale.setScalar(3.6 / Math.max(size.x, size.y, size.z));
     return { group, fans };
   } catch (e) { console.warn('[hero3d] glb', e); return null; }
